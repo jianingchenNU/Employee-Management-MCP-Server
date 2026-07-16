@@ -1,0 +1,13 @@
+.env
+data/employees.json
+logs/*.log
+!logs/.gitkeep
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+CLAUDE.md
+SPEC.md
+.claude/

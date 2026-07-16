@@ -1,0 +1,20 @@
+[project]
+name = "employee-mcp"
+version = "0.1.0"
+description = "Employee Management MCP Server (EMP-MCP-2026) — 6 employee-management tools over stdio."
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=1.9",
+    "pydantic>=2",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+employee-mcp = "employee_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["employee_mcp*"]
