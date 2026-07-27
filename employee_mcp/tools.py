@@ -14,6 +14,7 @@ from pydantic import Field
 
 from .audit import AuditLogger
 from .models import Department, EmployeeSummary, GroupBy, Status
+from .sentinel import UNSET, Unset
 from .service import EmployeeService
 
 
@@ -123,8 +124,17 @@ def register_tools(
         title: Annotated[str | None, Field(default=None, description="New job title, if changing.")] = None,
         location: Annotated[str | None, Field(default=None, description="New location, if changing.")] = None,
         manager_id: Annotated[
-            str | None, Field(default=None, description="New manager's employee_id, if changing. Must exist and must not create a cycle.")
-        ] = None,
+            str | None | Unset,
+            Field(
+                default=UNSET,
+                description=(
+                    "New manager's employee_id, if changing. Omit this field entirely to leave the "
+                    "manager unchanged. Pass null explicitly to remove the manager and make this "
+                    "employee top-level. A non-null value must reference an existing employee and "
+                    "must not create a cycle."
+                ),
+            ),
+        ] = UNSET,
         status: Annotated[
             Status | None, Field(default=None, description="New status, if changing.")
         ] = None,
@@ -135,6 +145,8 @@ def register_tools(
         """Update title / change department / correct email for EMP-... — partial update of mutable employee fields.
 
         Only the fields you provide are changed; employee_id and created_at are immutable.
+        manager_id is the one exception to "omitted means unchanged": pass it as null to
+        explicitly clear the manager (promote to top-level), or omit it to leave it as-is.
         When NOT to use: to deactivate/offboard someone, use deactivate_employee instead.
         """
         employee = service.update_employee(

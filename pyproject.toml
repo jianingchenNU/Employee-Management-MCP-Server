@@ -6,8 +6,10 @@ requires-python = ">=3.10"
 dependencies = [
     "mcp>=1.9",
     "pydantic>=2",
-    "python-dotenv>=1.0",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
 
 [project.scripts]
 employee-mcp = "employee_mcp.server:main"

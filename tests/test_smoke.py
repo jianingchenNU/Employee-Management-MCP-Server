@@ -257,12 +257,80 @@ def test_update_employee_promotion(tmp_path):
     _run(scenario())
 
 
+def test_update_employee_manager_id_omitted_vs_explicit_null(tmp_path):
+    """manager_id is the one update_employee field where omitting the key and
+    sending an explicit `null` mean different things: omitted = leave as-is,
+    null = clear the manager. That distinction only exists at the JSON-RPC
+    boundary (Python can't tell "not passed" from "passed as None" once both
+    collapse to the same default), so it has to be proven through a real
+    MCP round-trip rather than a direct service.py call."""
+
+    async def scenario():
+        async with _session(_fresh_data_path(tmp_path)) as session:
+            before = _json(await session.call_tool("get_employee", {"employee_id": "EMP-007"}))
+            assert before["manager_id"] == "EMP-003"
+
+            omitted = await session.call_tool(
+                "update_employee", {"employee_id": "EMP-007", "title": "Staff Software Engineer"}
+            )
+            assert not omitted.isError
+            assert _json(omitted)["manager_id"] == "EMP-003"
+
+            cleared = await session.call_tool(
+                "update_employee", {"employee_id": "EMP-007", "manager_id": None}
+            )
+            assert not cleared.isError
+            assert _json(cleared)["manager_id"] is None
+
+            after = _json(await session.call_tool("get_employee", {"employee_id": "EMP-007"}))
+            assert after["manager_id"] is None
+
+    _run(scenario())
+
+
 def test_update_employee_manager_cycle(tmp_path):
     async def scenario():
         async with _session(_fresh_data_path(tmp_path)) as session:
             r = await session.call_tool("update_employee", {"employee_id": "EMP-001", "manager_id": "EMP-007"})
             assert r.isError
             assert "MANAGER_CYCLE" in _text(r)
+
+    _run(scenario())
+
+
+def test_update_employee_reactivation_blocked_by_email_collision(tmp_path):
+    """Reactivating EMP-009 must re-check email uniqueness even though the
+    call doesn't touch `email`: while EMP-009 was inactive, its old email was
+    legally claimed by a new ACTIVE hire, so un-deactivating it would create
+    two ACTIVE employees sharing one email.
+    """
+
+    async def scenario():
+        async with _session(_fresh_data_path(tmp_path)) as session:
+            before = _json(await session.call_tool("get_employee", {"employee_id": "EMP-009"}))
+            reused_email = before["email"]
+
+            deact = await session.call_tool("deactivate_employee", {"employee_id": "EMP-009"})
+            assert not deact.isError
+
+            created = await session.call_tool(
+                "create_employee",
+                {
+                    "full_name": "New Claimant",
+                    "email": reused_email,
+                    "department": "Sales",
+                    "title": "Rep",
+                    "hire_date": "2026-07-15",
+                },
+            )
+            assert not created.isError
+
+            r = await session.call_tool("update_employee", {"employee_id": "EMP-009", "status": "active"})
+            assert r.isError
+            assert "DUPLICATE_EMAIL" in _text(r)
+
+            after = _json(await session.call_tool("get_employee", {"employee_id": "EMP-009"}))
+            assert after["status"] == "inactive"
 
     _run(scenario())
 

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from .errors import ErrorCode, ToolError
 from .models import Department, Employee, EmployeeSummary, GroupBy, Status
+from .sentinel import UNSET, Unset
 from .store import Store
 
 DEFAULT_LIST_LIMIT = 20
@@ -196,12 +197,18 @@ class EmployeeService:
         department: Department | None,
         title: str | None,
         location: str | None,
-        manager_id: str | None,
+        manager_id: str | None | Unset,
         status: Status | None,
         skills: list[str] | None,
     ) -> Employee:
         self._check_writable()
         employee = self.get_employee(employee_id)
+
+        # A status transition into ACTIVE (reactivation) must re-validate email
+        # uniqueness even when email itself isn't part of this call: the record
+        # may have kept its old email while inactive, during which another
+        # employee could legally have claimed that same email as ACTIVE.
+        reactivating = status is not None and status == Status.ACTIVE and employee.status != Status.ACTIVE
 
         changed = False
         if full_name is not None:
@@ -209,7 +216,9 @@ class EmployeeService:
             changed = True
         if email is not None:
             self._validate_email_format(email)
-            self._check_email_unique(email, exclude_id=employee_id)
+        if email is not None or reactivating:
+            self._check_email_unique(email if email is not None else employee.email, exclude_id=employee_id)
+        if email is not None:
             employee.email = email
             changed = True
         if department is not None:
@@ -221,10 +230,13 @@ class EmployeeService:
         if location is not None:
             employee.location = location
             changed = True
-        if manager_id is not None:
-            self._check_manager_exists(manager_id)
-            self._check_no_cycle(employee_id, manager_id)
-            employee.manager_id = manager_id
+        if manager_id is not UNSET:
+            if manager_id is None:
+                employee.manager_id = None
+            else:
+                self._check_manager_exists(manager_id)
+                self._check_no_cycle(employee_id, manager_id)
+                employee.manager_id = manager_id
             changed = True
         if status is not None:
             employee.status = status

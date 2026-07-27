@@ -22,16 +22,16 @@ Requires Python 3.10+.
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 pip install -e .
+pip install -e ".[dev]"       # adds pytest, needed for tests/test_smoke.py
 ```
 
 Copy `.env.example` to `.env` and adjust if needed (no secrets live in either file —
-only paths and mode flags). Note: the server does **not** auto-load `.env` — nothing
-in `config.py` calls `load_dotenv()`. `python-dotenv` is listed as a dependency but
-isn't wired in. `.env` is documentation of what to set; to make it take effect you
-either export those variables in your shell before running, set
-them directly in the `env` block of your MCP host's server config (the common case —
-see "Host configuration" below), or run `dotenv run -- python -m employee_mcp.server`
-yourself if you want the file loaded.
+only paths and mode flags). Note: the server does **not** auto-load `.env` — there is
+no `python-dotenv` dependency and nothing in `config.py` reads `.env` files. `.env` is
+documentation of what to set; to make it take effect you either export those variables
+in your shell before running, set them directly in the `env` block of your MCP host's
+server config (the common case — see "Host configuration" below), or load the file
+yourself with a tool of your choice before running the server.
 
 ## Running the server
 
