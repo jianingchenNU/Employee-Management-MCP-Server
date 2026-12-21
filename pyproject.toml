@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Employee Management MCP Server (EMP-MCP-2026) — 6 employee-management tools over stdio."
 requires-python = ">=3.10"
 dependencies = [
-    "mcp>=1.9",
+    "mcp>=1.25,<2",
     "pydantic>=2",
 ]
 
